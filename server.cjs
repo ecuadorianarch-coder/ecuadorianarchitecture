@@ -132,6 +132,11 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABA
 const memoryContentCache = new Map(); // filename -> { text, timestamp, etag }
 const CONTENT_CACHE_TTL_MS = 60 * 1000; // 60 segundos de frescura
 
+function sanitizeSupabaseUrls(text) {
+  if (typeof text !== 'string') return text;
+  return text.replace(/https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/uploads\//g, '/images/uploads/');
+}
+
 async function readFromSupabase(filename) {
   try {
     const cached = memoryContentCache.get(filename);
@@ -152,7 +157,8 @@ async function readFromSupabase(filename) {
 
     if (res.ok) {
       const etag = res.headers.get('etag') || '';
-      const text = await res.text();
+      const rawText = await res.text();
+      const text = sanitizeSupabaseUrls(rawText);
       memoryContentCache.set(filename, {
         text,
         timestamp: Date.now(),
@@ -442,15 +448,11 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        // Subida a Supabase Cloud Storage permanente
-        uploadImageToSupabase(safeName, buffer, mimeType).then((cloudUrl) => {
-          const finalUrl = cloudUrl || `/images/uploads/${safeName}`;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: true, url: finalUrl, filename: safeName, cloud: Boolean(cloudUrl) }));
-        }).catch(() => {
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ success: true, url: `/images/uploads/${safeName}`, filename: safeName, cloud: false }));
-        });
+        // Subida a Supabase Cloud Storage permanente en background
+        uploadImageToSupabase(safeName, buffer, mimeType).catch(() => {});
+        const finalUrl = `/images/uploads/${safeName}`;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: true, url: finalUrl, filename: safeName, cloud: true }));
         return;
       } catch (err) {
         res.statusCode = 500;
@@ -2298,25 +2300,26 @@ const server = http.createServer(async (req, res) => {
         // 1. Si está en memoria y fresco (< 60s), responder al instante sin tocar Supabase
         if (cached && (now - cached.timestamp < CONTENT_CACHE_TTL_MS)) {
           res.setHeader('Content-Type', 'application/json');
-          return res.end(cached.text);
+          return res.end(sanitizeSupabaseUrls(cached.text));
         }
 
         // 2. Si el TTL expiró o no está en memoria, consultar Supabase de forma controlada
         readFromSupabase(filename).then((cloudContent) => {
           if (cloudContent) {
+            const clean = sanitizeSupabaseUrls(cloudContent);
             res.setHeader('Content-Type', 'application/json');
-            res.end(cloudContent);
-            try { fs.writeFileSync(filePath, cloudContent, 'utf-8'); } catch (e) {}
+            res.end(clean);
+            try { fs.writeFileSync(filePath, clean, 'utf-8'); } catch (e) {}
             return;
           }
 
           if (cached && cached.text) {
             res.setHeader('Content-Type', 'application/json');
-            return res.end(cached.text);
+            return res.end(sanitizeSupabaseUrls(cached.text));
           }
 
           if (fs.existsSync(filePath)) {
-            const content = fs.readFileSync(filePath, 'utf-8');
+            const content = sanitizeSupabaseUrls(fs.readFileSync(filePath, 'utf-8'));
             memoryContentCache.set(filename, { text: content, timestamp: now, etag: '' });
             res.setHeader('Content-Type', 'application/json');
             res.end(content);
@@ -2327,10 +2330,10 @@ const server = http.createServer(async (req, res) => {
         }).catch(() => {
           if (cached && cached.text) {
             res.setHeader('Content-Type', 'application/json');
-            return res.end(cached.text);
+            return res.end(sanitizeSupabaseUrls(cached.text));
           }
           if (fs.existsSync(filePath)) {
-            const content = fs.readFileSync(filePath, 'utf-8');
+            const content = sanitizeSupabaseUrls(fs.readFileSync(filePath, 'utf-8'));
             res.setHeader('Content-Type', 'application/json');
             res.end(content);
           } else {

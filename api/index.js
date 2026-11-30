@@ -13,6 +13,11 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABA
 const memoryContentCache = new Map(); // filename -> { data, text, timestamp, etag }
 const CONTENT_CACHE_TTL_MS = 60 * 1000; // 60 segundos de frescura en memoria
 
+function sanitizeSupabaseUrls(text) {
+  if (typeof text !== 'string') return text;
+  return text.replace(/https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/uploads\//g, '/images/uploads/');
+}
+
 async function readFromSupabase(filename) {
   try {
     const cached = memoryContentCache.get(filename);
@@ -34,7 +39,8 @@ async function readFromSupabase(filename) {
 
     if (res.ok) {
       const etag = res.headers.get('etag') || '';
-      const text = await res.text();
+      const rawText = await res.text();
+      const text = sanitizeSupabaseUrls(rawText);
       try {
         const parsed = JSON.parse(text);
         memoryContentCache.set(filename, {
@@ -102,7 +108,8 @@ async function loadJsonData(dataDir, filename) {
   const localPath = path.join(dataDir, filename);
   if (fs.existsSync(localPath)) {
     try {
-      const localText = fs.readFileSync(localPath, 'utf8');
+      const rawLocalText = fs.readFileSync(localPath, 'utf8');
+      const localText = sanitizeSupabaseUrls(rawLocalText);
       const parsed = JSON.parse(localText || '[]');
       memoryContentCache.set(filename, {
         data: parsed,

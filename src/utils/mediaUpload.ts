@@ -236,11 +236,13 @@ export const uploadMultipleImages = async (
  */
 export const getCachedMediaUrl = (url: string | null | undefined): string => {
   if (!url || typeof url !== 'string') return '';
-  if (url.includes('supabase.co/storage/v1/object/public/uploads/')) {
-    const filename = url.split('/uploads/').pop();
-    if (filename) {
-      return `/images/uploads/${filename}`;
+  const trimmed = url.trim();
+  if (trimmed.includes('supabase.co/storage/v1/object/public/uploads/')) {
+    const rawFilename = trimmed.split('/uploads/').pop();
+    if (rawFilename) {
+      const cleanFilename = rawFilename.split('?')[0];
+      return `/images/uploads/${cleanFilename}`;
     }
   }
-  return url;
+  return trimmed;
 };

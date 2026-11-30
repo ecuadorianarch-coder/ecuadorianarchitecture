@@ -18,6 +18,7 @@ import { HorizontalCarouselAdBanner } from '../advertising/HorizontalCarouselAdB
 import defaultAds from '../../data/advertisements.json';
 import defaultCampaigns from '../../data/adCampaigns.json';
 import { AdvertisementCampaign, AdCampaign } from '../../types/advertising';
+import { getCachedMediaUrl } from '../../utils/mediaUpload';
 
 export type CarouselImageCategory = 'fotografia' | 'planimetria';
 export type CarouselFilterCategory = 'todas' | 'fotografia' | 'planimetria';
@@ -122,16 +123,18 @@ export const extractAllProjectImages = (project: any): CarouselImageItem[] => {
   };
 
   const addImage = (
-    url?: string,
+    rawUrl?: string,
     caption?: string,
     credit?: string,
     title?: string,
     forcedCategory?: CarouselImageCategory
   ) => {
-    if (!url || typeof url !== 'string' || url.trim().length === 0 || seenUrls.has(url)) return;
+    if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.trim().length === 0) return;
+    const url = getCachedMediaUrl(rawUrl);
+    if (!url || seenUrls.has(url)) return;
     seenUrls.add(url);
 
-    const explicit = forcedCategory || getExplicitCategory(url);
+    const explicit = forcedCategory || getExplicitCategory(rawUrl) || getExplicitCategory(url);
     const category = detectImageCategory(url, title, caption, explicit);
 
     list.push({ url, caption, credit, title, category });
@@ -927,9 +930,17 @@ export const ImageCarouselLightbox: React.FC<ImageCarouselLightboxProps> = ({
             {filteredImages.length > 0 ? (
               <img
                 key={currentImage.url}
-                src={currentImage.url}
+                src={getCachedMediaUrl(currentImage.url)}
                 alt={currentImage.caption || `Imagen ${currentIndex + 1}`}
                 draggable={false}
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.dataset.triedFallback && target.src.includes('supabase.co')) {
+                    target.dataset.triedFallback = 'true';
+                    const filename = target.src.split('/uploads/').pop()?.split('?')[0];
+                    if (filename) target.src = `/images/uploads/${filename}`;
+                  }
+                }}
                 className="max-h-[50vh] xs:max-h-[56vh] sm:max-h-[62vh] xl:max-h-[68vh] max-w-full object-contain shadow-2xl border border-white/15 animate-in fade-in duration-200 pointer-events-none select-none"
               />
             ) : (
@@ -1109,10 +1120,18 @@ export const ImageCarouselLightbox: React.FC<ImageCarouselLightboxProps> = ({
                   title={img.caption || `Ir a elemento ${idx + 1}`}
                 >
                   <img
-                    src={img.url}
+                    src={getCachedMediaUrl(img.url)}
                     alt=""
                     className="w-full h-full object-cover"
                     loading="lazy"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.dataset.triedFallback && target.src.includes('supabase.co')) {
+                        target.dataset.triedFallback = 'true';
+                        const filename = target.src.split('/uploads/').pop()?.split('?')[0];
+                        if (filename) target.src = `/images/uploads/${filename}`;
+                      }
+                    }}
                   />
                   {/* Category mini indicator when viewing 'todas' */}
                   {activeFilter === 'todas' && (
