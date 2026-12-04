@@ -130,7 +130,7 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABA
 
 // In-memory cache for zero-latency responses synchronized with Supabase
 const memoryContentCache = new Map(); // filename -> { text, timestamp, etag }
-const CONTENT_CACHE_TTL_MS = 60 * 1000; // 60 segundos de frescura
+const CONTENT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos de frescura (0ms en escrituras locales)
 
 function sanitizeSupabaseUrls(text) {
   if (typeof text !== 'string') return text;
@@ -2799,4 +2799,21 @@ server.listen(PORT, '0.0.0.0', () => {
       console.error('[EA Weekly Intelligence Scheduler Tick Error]:', e.message);
     }
   }, 1000 * 60 * 30);
+
+  // Keep-alive automático cada 3 días (evita pausa por inactividad de 7 días en Supabase Free)
+  const pingSupabaseKeepAlive = () => {
+    if (!SUPABASE_URL || !SUPABASE_KEY) return;
+    fetch(`${SUPABASE_URL}/rest/v1/`, {
+      method: 'HEAD',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+      },
+      signal: AbortSignal.timeout(5000),
+    })
+      .then((r) => console.log(`[Supabase Keep-Alive] Ping OK (status ${r.status}).`))
+      .catch((err) => console.warn('[Supabase Keep-Alive] Warning:', err.message));
+  };
+  setTimeout(pingSupabaseKeepAlive, 10 * 1000);
+  setInterval(pingSupabaseKeepAlive, 3 * 24 * 60 * 60 * 1000);
 });

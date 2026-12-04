@@ -11,7 +11,7 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABA
 
 // Cache en memoria con TTL para evitar el consumo de ancho de banda en Supabase
 const memoryContentCache = new Map(); // filename -> { data, text, timestamp, etag }
-const CONTENT_CACHE_TTL_MS = 60 * 1000; // 60 segundos de frescura en memoria
+const CONTENT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos de frescura en memoria
 
 function sanitizeSupabaseUrls(text) {
   if (typeof text !== 'string') return text;
