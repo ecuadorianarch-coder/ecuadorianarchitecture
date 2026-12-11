@@ -130,6 +130,7 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABA
 
 // In-memory cache for zero-latency responses synchronized with Supabase
 const memoryContentCache = new Map(); // filename -> { text, timestamp, etag }
+const unsyncedLocalFiles = new Set(); // files with newer local writes not yet persisted to Supabase
 const CONTENT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos de frescura (0ms en escrituras locales)
 
 function sanitizeSupabaseUrls(text) {
@@ -180,6 +181,11 @@ async function writeToSupabase(filename, content) {
     timestamp: Date.now(),
     etag: `local-${Date.now()}`,
   });
+  if (!SUPABASE_KEY) {
+    unsyncedLocalFiles.add(filename);
+    console.error(`[Supabase Storage Write Error for ${filename}]: SUPABASE_SERVICE_ROLE_KEY / SUPABASE_KEY no está configurada en variables de entorno.`);
+    return false;
+  }
   try {
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/content/${filename}`, {
       method: 'POST',
@@ -190,10 +196,19 @@ async function writeToSupabase(filename, content) {
         'x-upsert': 'true',
       },
       body: content,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(8000),
     });
-    return res.ok;
+    if (res.ok) {
+      unsyncedLocalFiles.delete(filename);
+      return true;
+    } else {
+      unsyncedLocalFiles.add(filename);
+      const errText = await res.text().catch(() => '');
+      console.error(`[Supabase Storage Write Error for ${filename}]: HTTP ${res.status} ${errText}`);
+      return false;
+    }
   } catch (err) {
+    unsyncedLocalFiles.add(filename);
     console.error(`[Supabase Storage Write Error for ${filename}]:`, err.message);
     return false;
   }
@@ -2297,8 +2312,21 @@ const server = http.createServer(async (req, res) => {
         const now = Date.now();
         const cached = memoryContentCache.get(filename);
 
-        // 1. Si está en memoria y fresco (< 60s), responder al instante sin tocar Supabase
-        if (cached && (now - cached.timestamp < CONTENT_CACHE_TTL_MS)) {
+        // 0. Si hay cambios locales más recientes que fallaron al subir a Supabase, NO sobrescribir con datos viejos de la nube
+        if (unsyncedLocalFiles.has(filename)) {
+          if (cached && cached.text) {
+            res.setHeader('Content-Type', 'application/json');
+            return res.end(sanitizeSupabaseUrls(cached.text));
+          }
+          if (fs.existsSync(filePath)) {
+            const content = sanitizeSupabaseUrls(fs.readFileSync(filePath, 'utf-8'));
+            res.setHeader('Content-Type', 'application/json');
+            return res.end(content);
+          }
+        }
+
+        // 1. Si está en memoria y fresco (< 5m), responder al instante sin tocar Supabase
+        if (cached && cached.text && (now - cached.timestamp < CONTENT_CACHE_TTL_MS)) {
           res.setHeader('Content-Type', 'application/json');
           return res.end(sanitizeSupabaseUrls(cached.text));
         }
@@ -2423,22 +2451,38 @@ const server = http.createServer(async (req, res) => {
               return;
             }
 
-            // Guardar localmente y actualizar caché en memoria
+            // Guardar localmente y actualizar caché en memoria con estructura válida
             fs.writeFileSync(filePath, body, 'utf-8');
-            memoryContentCache.set(filename, body);
-
-            // Guardar en Supabase Cloud Storage de forma permanente
-            writeToSupabase(filename, body).catch((err) => {
-              console.error(`Error guardando ${filename} en Supabase:`, err);
+            memoryContentCache.set(filename, {
+              text: body,
+              timestamp: Date.now(),
+              etag: `local-${Date.now()}`,
             });
 
-            // Regenerar HTML estático SEO, manifiestos GEO y sitemap.xml en segundo plano
-            if (['projects.json', 'articles.json', 'academia.json', 'territorios.json', 'authors.json'].includes(filename)) {
-              scheduleSeoRegeneration();
-            }
+            // Guardar en Supabase Cloud Storage de forma permanente y esperar resultado real
+            writeToSupabase(filename, body).then((cloudOk) => {
+              // Regenerar HTML estático SEO, manifiestos GEO y sitemap.xml en segundo plano
+              if (['projects.json', 'articles.json', 'academia.json', 'territorios.json', 'authors.json'].includes(filename)) {
+                scheduleSeoRegeneration();
+              }
 
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ success: true, updated: filename, cloud: true }));
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                success: true,
+                updated: filename,
+                cloud: cloudOk,
+                warning: cloudOk ? undefined : 'Guardado en servidor local, pero falló la sincronización con Supabase (revisa SUPABASE_SERVICE_ROLE_KEY en Railway).',
+              }));
+            }).catch((err) => {
+              console.error(`Error guardando ${filename} en Supabase:`, err);
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({
+                success: true,
+                updated: filename,
+                cloud: false,
+                warning: 'Guardado en servidor local, pero falló la sincronización con Supabase.',
+              }));
+            });
           } catch (err) {
             res.statusCode = 500;
             res.end(JSON.stringify({ error: err.message }));

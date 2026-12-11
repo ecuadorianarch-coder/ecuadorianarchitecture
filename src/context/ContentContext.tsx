@@ -878,7 +878,7 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         authHeaders['Authorization'] = `Bearer ${adminToken}`;
       }
 
-      await Promise.all([
+      const responses = await Promise.all([
         fetch('/api/site-config', {
           method: 'POST',
           headers: authHeaders,
@@ -921,9 +921,30 @@ export const ContentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }),
       ]);
 
+      const unauthorized = responses.some((r) => r.status === 401);
+      if (unauthorized) {
+        setIsSaving(false);
+        setSaveMessage('⚠ Sesión de administrador expirada (401). Vuelve a iniciar sesión para guardar en el servidor.');
+        return false;
+      }
+
+      const failed = responses.some((r) => !r.ok);
+      if (failed) {
+        setIsSaving(false);
+        setSaveMessage('⚠ Error al guardar en el servidor. Intenta de nuevo.');
+        return false;
+      }
+
+      const payloads = await Promise.all(responses.map((r) => r.json().catch(() => ({}))));
+      const cloudFailed = payloads.some((p) => p && p.cloud === false);
+
       setIsSaving(false);
-      setSaveMessage('✓ Cambios sincronizados en tiempo real y guardados en disco.');
-      setTimeout(() => setSaveMessage(null), 4000);
+      if (cloudFailed) {
+        setSaveMessage('⚠ Guardado en servidor local, pero falló la nube (revisa SUPABASE_SERVICE_ROLE_KEY en Railway).');
+      } else {
+        setSaveMessage('✓ Cambios sincronizados en tiempo real y guardados en la nube.');
+        setTimeout(() => setSaveMessage(null), 4000);
+      }
       return true;
     } catch (err: any) {
       setIsSaving(false);
