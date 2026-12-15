@@ -79,6 +79,7 @@ import {
   generateArchitectureKeywords,
 } from '../../services/architectureSeo';
 import { useContent } from '../../context/ContentContext';
+import { AdminDnaPanel } from '../../components/editorial/AdminDnaPanel';
 
 // Vector icons for metadata capsule
 const AuthorIcon: React.FC<{ className?: string }> = ({
@@ -466,8 +467,8 @@ export const VisualEditorialEditor: React.FC<VisualEditorialEditorProps> = ({
     setActiveSection(key);
   };
 
-  // Folder Dossier Active Tab in Editor: Reseña, Crítica, Podcast, Comunidad
-  const [activeFolderSection, setActiveFolderSection] = useState<'resena' | 'critica' | 'podcast' | 'comunidad'>('resena');
+  // Folder Dossier Active Tab in Editor: Reseña, Crítica, Podcast, Comunidad, ADN
+  const [activeFolderSection, setActiveFolderSection] = useState<'resena' | 'critica' | 'podcast' | 'comunidad' | 'adn'>('resena');
   const [addModuleTarget, setAddModuleTarget] = useState<'resena' | 'critica'>('resena');
   const [insertAtIndex, setInsertAtIndex] = useState<number | null>(null);
 
@@ -4181,6 +4182,24 @@ export const VisualEditorialEditor: React.FC<VisualEditorialEditorProps> = ({
                           Comunidad
                         </span>
                       </button>
+
+                      {/* 5. ADN Y RED */}
+                      <button
+                        type="button"
+                        onClick={() => setActiveFolderSection('adn')}
+                        className={`p-2 text-left border transition-all flex flex-col justify-between col-span-2 sm:col-span-4 ${
+                          activeFolderSection === 'adn'
+                            ? 'bg-[#FAF9F5] text-black border-white shadow-md'
+                            : 'bg-[#222] text-amber-300/90 border-amber-400/30 hover:border-amber-400/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="font-anton text-xs uppercase tracking-wider">ADN Y RED DE CONEXIONES</span>
+                          <span className="text-[9px] font-mono px-1.5 font-bold bg-amber-400/20 text-amber-400">
+                            INVESTIGACIÓN VIVA
+                          </span>
+                        </div>
+                      </button>
                     </div>
 
                     {/* Reseña Modules List */}
@@ -4389,6 +4408,11 @@ export const VisualEditorialEditor: React.FC<VisualEditorialEditorProps> = ({
                           </div>
                         )}
                       </div>
+                    )}
+
+                    {/* ADN y Red */}
+                    {activeFolderSection === 'adn' && (
+                      <AdminDnaPanel article={article} allProjects={allArticles} />
                     )}
                   </div>
                 )}

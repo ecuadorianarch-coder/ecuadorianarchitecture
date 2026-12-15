@@ -38,6 +38,7 @@ import { hasAuthorProfile } from '../../data/authors';
 import { applyArchitectureSeoToDocument } from '../../services/architectureSeo';
 import { ShareProjectModal } from '../../components/common/ShareProjectModal';
 import { EditorialNewsletterCard } from '../../components/common/EditorialNewsletterCard';
+import { ProjectDnaGraph } from '../../components/editorial/ProjectDnaGraph';
 
 // Tape strip component for the taped tabs from Figma media_1791919174953_b2b8f1f9.png
 const TapeStrip: React.FC<{ className?: string }> = ({ className = '' }) => (
@@ -2234,6 +2235,17 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
             variant="card"
           />
         </div>
+
+        {/* ======================================================================= */}
+        {/* RED DE INVESTIGACIÓN VIVA · ADN EA (CONNECTED PAPERS STYLE)             */}
+        {/* ======================================================================= */}
+        {projectSection === 'proyectos' && (
+          <ProjectDnaGraph
+            currentProject={project}
+            allProjects={allProjects}
+            onSelectProject={onSelectProject}
+          />
+        )}
 
         {/* ======================================================================= */}
         {/* 4. CONTINUAR EXPLORANDO OTROS PROYECTOS (CARRUSEL INTERACTIVO)         */}

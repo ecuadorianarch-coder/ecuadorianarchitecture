@@ -1,0 +1,36 @@
+{
+  "projectGenes": {
+    "espacio-para-hablar-con-dios-ssqj": [
+      "tierra-adobe",
+      "madera-local",
+      "maestro-constructor",
+      "minga-comunitaria",
+      "espacio-ritual",
+      "contexto-rural"
+    ]
+  },
+  "seeds": [
+    {
+      "id": "seed-oficio-tierra-sierra",
+      "shortLabel": "Oficio Tierra, Vern.",
+      "title": "Tradición Constructiva Andina en Tierra y Madera",
+      "year": 1950,
+      "territory": "Sierra Ecuatoriana",
+      "studio": "Saber Vernáculo Colectivo",
+      "summary": "Matriz constructiva histórica de adobe, tapial, cal apagada y carpintería de eucalipto transmitida por maestros constructores locales.",
+      "genes": ["tierra-adobe", "madera-local", "maestro-constructor", "contexto-rural"]
+    }
+  ],
+  "links": [
+    {
+      "id": "dna-link-seed-01",
+      "fromId": "seed-oficio-tierra-sierra",
+      "toId": "espacio-para-hablar-con-dios-ssqj",
+      "kind": "herencia",
+      "source": "Campo",
+      "reason": "Retoma el adobe y la carpintería tradicional en Rumipamba junto al Maestro Segundo Guanoluisa, situando el oficio vernáculo como protagonista del proyecto.",
+      "status": "approved",
+      "createdAt": "2026-12-15T00:00:00.000Z"
+    }
+  ]
+}

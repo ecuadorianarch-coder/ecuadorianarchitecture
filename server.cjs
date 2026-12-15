@@ -241,6 +241,7 @@ const recentAdClicksCache = new Map();
 // Pre-cargar datos desde Supabase al iniciar el servidor
 const contentFilesToWarm = [
   'projects.json',
+  'dnaLinks.json',
   'editorialOffice.json',
   'opportunities.json',
   'adCampaigns.json',
@@ -2260,10 +2261,97 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 1.9. API Pública: Proponer vínculo de investigación ADN (entra en estado 'pending' para moderación)
+  if (pathname === '/api/dna-links/propose' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => {
+      if (body.length < 32000) body += chunk;
+    });
+    req.on('end', async () => {
+      try {
+        const parsed = JSON.parse(body || '{}');
+        if (parsed.hp || parsed.honeypot) {
+          res.setHeader('Content-Type', 'application/json');
+          return res.end(JSON.stringify({ success: true, spam: true }));
+        }
+        const fromId = String(parsed.fromId || '').trim().slice(0, 120);
+        const toId = String(parsed.toId || '').trim().slice(0, 120);
+        const reason = String(parsed.reason || '').trim().slice(0, 420);
+        const proposedBy = String(parsed.proposedBy || 'Lector / Comunidad').trim().slice(0, 100);
+        const kind = ['herencia', 'correccion', 'afinidad', 'hipotesis'].includes(parsed.kind) ? parsed.kind : 'hipotesis';
+        const seedTitle = String(parsed.seedTitle || '').trim().slice(0, 140);
+        const seedYear = Number(parsed.seedYear) || new Date().getFullYear();
+
+        if (!reason || (!fromId && !seedTitle) || !toId) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          return res.end(JSON.stringify({ error: 'Completa el referente y la explicación del vínculo.' }));
+        }
+
+        const dnaPath = path.join(dataDir, 'dnaLinks.json');
+        let store = { projectGenes: {}, seeds: [], links: [] };
+        const cached = memoryContentCache.get('dnaLinks.json');
+        try {
+          if (cached && cached.text) store = JSON.parse(cached.text);
+          else if (fs.existsSync(dnaPath)) store = JSON.parse(fs.readFileSync(dnaPath, 'utf-8'));
+        } catch {}
+        if (!store || typeof store !== 'object') store = { projectGenes: {}, seeds: [], links: [] };
+        if (!Array.isArray(store.seeds)) store.seeds = [];
+        if (!Array.isArray(store.links)) store.links = [];
+        if (!store.projectGenes || typeof store.projectGenes !== 'object') store.projectGenes = {};
+
+        let resolvedFromId = fromId;
+        if (!resolvedFromId && seedTitle) {
+          const slug = seedTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+          resolvedFromId = `seed-${slug}-${seedYear}`;
+          if (!store.seeds.some((s) => s.id === resolvedFromId)) {
+            const words = seedTitle.split(/\s+/).slice(0, 2).join(' ');
+            store.seeds.push({
+              id: resolvedFromId,
+              shortLabel: `${words}, ${seedYear}`,
+              title: seedTitle,
+              year: seedYear,
+              territory: String(parsed.seedTerritory || 'Ecuador').trim().slice(0, 60),
+              studio: String(parsed.seedStudio || 'Referente propuesto').trim().slice(0, 80),
+              summary: `Referente histórico/externo propuesto por ${proposedBy}.`,
+              genes: [],
+            });
+          }
+        }
+
+        const newLink = {
+          id: `dna-prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          fromId: resolvedFromId,
+          toId,
+          kind,
+          source: 'Red',
+          reason,
+          status: 'pending',
+          proposedBy,
+          createdAt: new Date().toISOString(),
+        };
+        store.links.push(newLink);
+
+        const updatedStr = JSON.stringify(store, null, 2);
+        fs.writeFileSync(dnaPath, updatedStr, 'utf-8');
+        await writeToSupabase('dnaLinks.json', updatedStr);
+
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: true, proposal: newLink }));
+      } catch (err) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
   // 2. API: JSON Data endpoints (Con lectura y escritura sincronizada en Supabase Cloud)
   if (pathname.startsWith('/api/')) {
     let filename = '';
     if (pathname === '/api/site-metrics') filename = 'siteMetrics.json';
+    else if (pathname === '/api/dna-links') filename = 'dnaLinks.json';
     else if (pathname === '/api/opportunities-data' || pathname === '/api/opportunities') filename = 'opportunities.json';
     else if (pathname === '/api/editorial-office' || pathname === '/api/editorial-state') filename = 'editorialOffice.json';
     else if (pathname === '/api/site-config') filename = 'siteConfig.json';
