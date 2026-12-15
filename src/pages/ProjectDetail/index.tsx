@@ -1479,23 +1479,16 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                       </>
                     )}
 
-                    {/* 4. FOTOGRAFÍA (OPCIONAL: solo si el proyecto tiene fotógrafo asignado) */}
+                    {/* 4. FOTOGRAFÍA (OPCIONAL: solo si el proyecto tiene fotógrafo asignado — texto plano sin pop-up por ahora) */}
                     {Boolean(project.datos?.fotografia?.trim() || project.photographer?.trim()) && (
                       <>
                         <span className="text-ea-black/30 font-bold text-sm sm:text-base shrink-0 select-none">•</span>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPhotographer(project.datos?.fotografia || project.photographer)}
-                          className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 group hover:text-black cursor-pointer transition-colors leading-[1.25] py-0.5"
-                          title={`Ver perfil y proyectos fotografiados por ${project.datos?.fotografia || project.photographer}`}
-                          data-cursor
-                        >
-                          <img src={compFotografiaUrl} alt="Fotografía" className="h-4 sm:h-5 md:h-6 object-contain inline-block group-hover:scale-105 transition-transform pointer-events-none" />
-                          <span className="group-hover:underline underline-offset-4 decoration-2 decoration-ea-black font-semibold">
+                        <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
+                          <img src={compFotografiaUrl} alt="Fotografía" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                          <span className="font-semibold">
                             {project.datos?.fotografia || project.photographer}
                           </span>
-                          <span className="text-xs font-mono text-ea-black/40 group-hover:text-ea-black transition-colors">↗</span>
-                        </button>
+                        </div>
                       </>
                     )}
 
