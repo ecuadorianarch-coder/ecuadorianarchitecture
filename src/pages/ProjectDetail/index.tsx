@@ -143,6 +143,17 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
     return `${barrio}, ${loc}`;
   }, [project.datos?.ubicacion, project.location, project.ciudad?.barrio]);
 
+  const locationMapsHref = useMemo(() => {
+    if (!project?.enableMapsLink) return null;
+    const customUrl = (project.googleMapsUrl || '').trim();
+    if (customUrl && /^https?:\/\//i.test(customUrl)) return customUrl;
+    const query = [displayLocation || project.location || project.region, 'Ecuador']
+      .filter(Boolean)
+      .join(', ');
+    if (!query) return null;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  }, [project?.enableMapsLink, project?.googleMapsUrl, displayLocation, project?.location, project?.region]);
+
   const projectSection: 'proyectos' | 'academia' | 'territorios' = useMemo(() => {
     if (
       project?.type === 'academia' ||
@@ -1263,10 +1274,24 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {projectSection === 'territorios' && (
                   <>
                     {/* 1. TERRITORIO / LUGAR */}
-                    <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
-                      <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
-                      <span>{project.location || project.region || 'TERRITORIO'}</span>
-                    </div>
+                    {locationMapsHref ? (
+                      <a
+                        href={locationMapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5 group hover:text-black transition-colors"
+                        title="Abrir ubicación en Google Maps"
+                      >
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span className="group-hover:underline underline-offset-4 decoration-2 decoration-ea-black">{project.location || project.region || 'TERRITORIO'}</span>
+                        <span className="text-xs font-mono text-ea-black/40 group-hover:text-ea-black">↗</span>
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span>{project.location || project.region || 'TERRITORIO'}</span>
+                      </div>
+                    )}
 
                     <span className="text-ea-black/30 font-bold text-sm sm:text-base shrink-0 select-none">•</span>
 
@@ -1341,10 +1366,24 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {projectSection === 'academia' && (
                   <>
                     {/* 1. LUGAR / SEDE */}
-                    <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
-                      <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
-                      <span>{project.location || 'ECUADOR'}</span>
-                    </div>
+                    {locationMapsHref ? (
+                      <a
+                        href={locationMapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5 group hover:text-black transition-colors"
+                        title="Abrir ubicación en Google Maps"
+                      >
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span className="group-hover:underline underline-offset-4 decoration-2 decoration-ea-black">{project.location || 'ECUADOR'}</span>
+                        <span className="text-xs font-mono text-ea-black/40 group-hover:text-ea-black">↗</span>
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span>{project.location || 'ECUADOR'}</span>
+                      </div>
+                    )}
 
                     <span className="text-ea-black/30 font-bold text-sm sm:text-base shrink-0 select-none">•</span>
 
@@ -1399,10 +1438,24 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {projectSection === 'proyectos' && (
                   <>
                     {/* 1. LUGAR */}
-                    <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
-                      <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
-                      <span>{project.location || 'QUITO'}</span>
-                    </div>
+                    {locationMapsHref ? (
+                      <a
+                        href={locationMapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5 group hover:text-black transition-colors"
+                        title="Abrir ubicación en Google Maps"
+                      >
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span className="group-hover:underline underline-offset-4 decoration-2 decoration-ea-black">{project.location || 'QUITO'}</span>
+                        <span className="text-xs font-mono text-ea-black/40 group-hover:text-ea-black">↗</span>
+                      </a>
+                    ) : (
+                      <div className="flex items-center gap-2 font-okcok text-xs sm:text-[15px] md:text-base uppercase tracking-wide text-ea-black shrink-0 leading-[1.25] py-0.5">
+                        <img src={compLugarUrl} alt="" className="h-4 sm:h-5 md:h-6 object-contain inline-block pointer-events-none" />
+                        <span>{project.location || 'QUITO'}</span>
+                      </div>
+                    )}
 
                     <span className="text-ea-black/30 font-bold text-sm sm:text-base shrink-0 select-none">•</span>
 

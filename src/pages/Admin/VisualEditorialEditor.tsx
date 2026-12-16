@@ -2262,6 +2262,46 @@ export const VisualEditorialEditor: React.FC<VisualEditorialEditorProps> = ({
                       </div>
                     </div>
 
+                    {/* Control opcional de enlace a Google Maps (Desactivado por defecto) */}
+                    <div className="p-2.5 bg-[#161616] border border-white/15 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="block text-[11px] font-mono uppercase tracking-wider text-white/80">
+                            Enlace clicable a Google Maps
+                          </span>
+                          <span className="block text-[10px] text-white/45">
+                            Desactivado por defecto (evita enlaces automáticos en iPhone). Actívalo solo si deseas abrir el mapa.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateField('enableMapsLink', !article.enableMapsLink)}
+                          className={`px-2.5 py-1 font-mono text-[10px] uppercase font-bold border transition-colors cursor-pointer shrink-0 ${
+                            article.enableMapsLink
+                              ? 'bg-emerald-500 text-black border-emerald-400'
+                              : 'bg-white/10 text-white/60 border-white/15 hover:border-white/40'
+                          }`}
+                        >
+                          {article.enableMapsLink ? 'ACTIVADO' : 'DESACTIVADO'}
+                        </button>
+                      </div>
+
+                      {article.enableMapsLink && (
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase text-white/60 mb-1">
+                            URL exacta de Google Maps (opcional)
+                          </label>
+                          <input
+                            type="url"
+                            value={article.googleMapsUrl || ''}
+                            onChange={(e) => updateField('googleMapsUrl', e.target.value)}
+                            placeholder="https://maps.app.goo.gl/... (si se deja vacío, busca la ubicación en Ecuador)"
+                            className="w-full bg-[#242424] border border-white/20 p-2 text-xs text-white focus:border-white focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+
                     {/* Dirección, Barrio o Sector Específico */}
                     <div>
                       <label className="block text-[11px] font-mono uppercase tracking-wider text-white/70 mb-1">
